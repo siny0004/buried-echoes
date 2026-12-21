@@ -34,6 +34,9 @@ public class DiggingTester : MonoBehaviour
     private ShovelStrategy shovelStrategy;
     private DrillStrategy drillStrategy;
 
+    // State pattern: manages drill heating and cooling.
+    private readonly DrillHeatController drillHeatController = new();
+
     private float nextDigTime;
     public bool ControlsLocked { get; private set; }
 
@@ -42,6 +45,16 @@ public class DiggingTester : MonoBehaviour
 
     private void Update()
     {
+        // The drill runs only when equipped, the mouse is held,
+        // and gameplay controls are unlocked.
+        bool drillRequested =
+            !ControlsLocked &&
+            currentStrategy == drillStrategy &&
+            Input.GetMouseButton(0);
+
+        // Advance the overheating state machine every frame.
+        drillHeatController.Tick(Time.deltaTime, drillRequested);
+
         if (ControlsLocked)
             return;
         // Switch to Shovel
@@ -61,18 +74,24 @@ public class DiggingTester : MonoBehaviour
         }
 
         // Dig using the currently equipped tool.
+        bool canUseTool =
+            currentStrategy != drillStrategy ||
+            drillHeatController.CanDrill;
+
         if (Input.GetMouseButton(0) &&
+            canUseTool &&
             Time.time >= nextDigTime)
         {
             TryDig();
             nextDigTime = Time.time + currentStrategy.DigCooldown;
         }
 
+
         UpdateDrillAudio();
 
         bool isDrillingNow =
             currentStrategy == drillStrategy &&
-            Input.GetMouseButton(0);
+            drillHeatController.CanDrill;
 
         drillAnimation?.SetDrilling(isDrillingNow);
     }
@@ -271,7 +290,7 @@ public class DiggingTester : MonoBehaviour
 
         bool shouldPlay =
             currentStrategy == drillStrategy &&
-            Input.GetMouseButton(0);
+            drillHeatController.CanDrill;
 
         if (shouldPlay)
         {
